@@ -1,0 +1,5 @@
+// Only import this file, review IDs and actual window title before running it.
+EXEC("notepad.exe")
+w = GETID("Example window")
+CLKITEM(w, "Example button", CLK_BTN)
+SLEEP(0.2)

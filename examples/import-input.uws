@@ -1,0 +1,7 @@
+// 変換の確認用。架空の画面名と座標なので実行しないでください。
+ACW(GETID("サンプル一覧", "SampleWindow"), 0, 0, 800, 600)
+KBD(VK_TAB, CLICK, 50)
+BTN(LEFT, CLICK, 150, 160, 100)
+BTN(LEFT, DOWN, 150, 180, 0)
+BTN(LEFT, UP, 190, 205, 120)
+SLEEP(0.5)

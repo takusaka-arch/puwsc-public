@@ -1,0 +1,5 @@
+{
+  "version": 1,
+  "name": "接続不要のサンプル",
+  "steps": [{"op": "sleep", "seconds": 0.2}]
+}

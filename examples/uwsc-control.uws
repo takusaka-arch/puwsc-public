@@ -1,0 +1,20 @@
+// Local example; uses no external app.
+DIM names[] = "A", "B", "C"
+FOR i = LENGTH(names) - 1 TO 0 STEP -1
+    IF names[i] = "B" THEN CONTINUE
+    PRINT names[i]
+NEXT
+
+DIM n = 0
+WHILE n < 2
+    n = n + 1
+WEND
+
+REPEAT
+    n = n + 1
+    IFB n >= 3
+        PRINT "done"
+    ELSE
+        PRINT "working"
+    ENDIF
+UNTIL n >= 3

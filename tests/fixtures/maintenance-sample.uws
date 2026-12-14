@@ -1,0 +1,53 @@
+// 実際の業務スクリプトと同じ構造の匿名化サンプル（アプリ名・パスは架空）
+winId = EXEC("C:\Vendor App\MAINT\MAINT.exe")
+KBD(VK_0, CLICK, 100)
+KBD(VK_0, CLICK, 100)
+KBD(VK_0, CLICK, 100)
+KBD(VK_0, CLICK, 100)
+CLKITEM(GETID("パスワードチェック","#32770"), "実　行", CLK_BTN)
+CLKITEM(GETID("制御装置選択","#32770"), "一括処理", CLK_BTN)
+
+DIM ID = GETID("制御装置一括処理","#32770")
+
+DIM cnt = GETITEM(ID, ITM_LIST, -1)
+KBD(VK_SHIFT, DOWN, 625)
+
+FOR i = 0 TO cnt-1
+    CLKITEM(ID, ALL_ITEM_LIST[i], CLK_LIST)
+    CLKITEM(ID, "追　加　>>", CLK_BTN)
+NEXT
+
+
+CLKITEM(GETID("制御装置選択","#32770"), "診断結果出力", CLK_BTN)
+
+CLKITEM(GETID("制御装置一括処理","#32770"), "OK", CLK_BTN)
+SLEEP(0.2)
+// 横レイアウトタブ区切りを選択
+KBD(VK_TAB, CLICK, 100)
+KBD(VK_TAB, CLICK, 100)
+sleep(0.2)
+KBD(VK_TAB, CLICK, 100)
+sleep(0.2)
+KBD(VK_DOWN, CLICK, 100)
+sleep(0.2)
+KBD(VK_DOWN, CLICK, 100)
+sleep(0.2)
+KBD(VK_TAB, CLICK, 100)
+CLKITEM(GETID("メンテナンスツール","#32770"), "実　行", CLK_BTN)
+sleep(0.2)
+// 実行
+KBD(VK_ENTER, CLICK, 100)
+
+
+CLKITEM(GETID("フォルダーの参照","#32770"), "OK", CLK_BTN)
+
+
+CLKITEM(GETID("制御装置一括処理","#32770"), "OK", CLK_BTN)
+sleep(5)
+
+//終了するまで待つ
+WHILE GETSTR(GETID("制御装置一括処理"),0) <> "OK"
+  SLEEP(3)
+WEND
+
+DOSCMD("taskkill /im MAINT.exe /f")

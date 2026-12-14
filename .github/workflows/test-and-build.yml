@@ -1,0 +1,149 @@
+name: Test and build
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install -r requirements.txt
+      - run: python -m playwright install --with-deps chromium
+      - run: python -m unittest discover -s tests -v
+        env:
+          PUWSC_BROWSER_TESTS: '1'
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          architecture: x64
+      - run: python -m pip install -r requirements-build.txt
+      - run: python -m unittest discover -s tests -v
+      - name: Run IE-style UWSC browser automation on Edge
+        run: python -m unittest tests.test_uwsc_browser -v
+        env:
+          PUWSC_BROWSER_TESTS: '1'
+          PUWSC_BROWSER: edge
+          PYTHONUTF8: '1'
+      - name: Verify the final submitted form values using Edge
+        run: python -m unittest discover -s tests -p test_form_recording.py -v
+        env:
+          PUWSC_FORM_EDGE: '1'
+      - name: Import Windows automation dependencies
+        run: python -c "from pywinauto import Desktop; Desktop(backend='uia')"
+      - name: Package the desktop app
+        run: >
+          python -m PyInstaller --noconfirm --clean --windowed --onedir
+          --name puwsc --paths .
+          --collect-all playwright --collect-all pywinauto --collect-all comtypes
+          puwsc/main.py
+      - name: Record local menu and button clicks and replay them with the packaged Windows EXE
+        run: python tests/windows_recording.py dist/puwsc/puwsc.exe
+        env:
+          PYTHONPATH: .
+          PYTHONUTF8: '1'
+      - name: Open a dialog using its native menu path in the packaged Windows EXE
+        run: python tests/windows_native_menu.py dist/puwsc/puwsc.exe
+        env:
+          PYTHONPATH: .
+          PYTHONUTF8: '1'
+      - name: Replay a native list and wait for completion in the packaged Windows EXE
+        run: python tests/windows_batch.py dist/puwsc/puwsc.exe
+        env:
+          PYTHONPATH: .
+          PYTHONUTF8: '1'
+      - name: Run a maintenance-style .uws as written with the packaged Windows EXE
+        run: python tests/windows_uwsc.py dist/puwsc/puwsc.exe
+        env:
+          PYTHONUTF8: '1'
+      - name: EXEC waits for a slow app and the debug log records what Ctrl+V pasted
+        run: python tests/windows_uwsc_paste.py dist/puwsc/puwsc.exe
+        env:
+          PYTHONUTF8: '1'
+      - name: Record quick clicks that close their dialog and replay them as UWSC
+        run: python tests/windows_recording_uwsc.py dist/puwsc/puwsc.exe
+        env:
+          PYTHONPATH: .
+          PYTHONUTF8: '1'
+      - name: End only the process launched by the packaged Windows EXE
+        run: python tests/windows_terminate.py dist/puwsc/puwsc.exe
+        env:
+          PYTHONUTF8: '1'
+      - name: Record a local URL typed into Edge and replay it with the packaged Windows EXE
+        run: python tests/windows_browser_recording.py dist/puwsc/puwsc.exe
+        env:
+          PYTHONPATH: .
+          PYTHONUTF8: '1'
+      - name: Leave Edge open after the packaged runner and close only on command
+        run: python tests/windows_browser_lifetime.py dist/puwsc/puwsc.exe
+        env:
+          PYTHONUTF8: '1'
+      - name: Smoke test the packaged Windows EXE in Edge
+        shell: pwsh
+        run: |
+          $result = Join-Path $PWD "smoke-result.json"
+          Remove-Item $result -ErrorAction SilentlyContinue
+          $exe = Join-Path $PWD "dist/puwsc/puwsc.exe"
+          $proc = Start-Process -FilePath $exe -ArgumentList "--self-test smoke-result.json --channel edge" -WorkingDirectory $PWD.Path -PassThru
+          if (-not $proc.WaitForExit(120000)) { Stop-Process -Id $proc.Id -Force; throw "Windows executable timed out" }
+          if (-not (Test-Path $result)) { throw "Packaged app did not write a smoke test result" }
+          $data = Get-Content $result -Encoding utf8 -Raw
+          Write-Output $data
+          if (($proc.ExitCode -ne 0) -or (-not ($data | ConvertFrom-Json).ok)) { throw "Windows executable smoke test failed" }
+      - name: Include documentation and sample scripts
+        shell: pwsh
+        run: |
+          if (-not (Test-Path dist/puwsc/puwsc.exe)) { throw "EXE not found" }
+          Copy-Item README.md dist/puwsc/
+          Copy-Item -Recurse examples dist/puwsc/
+          python tools/collect_notices.py dist/puwsc/ThirdPartyNotices
+      - uses: actions/upload-artifact@v4
+        with:
+          name: puwsc-windows-x64
+          path: dist/puwsc/
+          if-no-files-found: error
+          retention-days: 14
+
+  publish:
+    if: github.repository == 'takusaka-arch/puwsc-public' && github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    needs: [test, windows]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    concurrency:
+      group: public-release-v0-5-15
+      cancel-in-progress: false
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: puwsc-windows-x64
+          path: package/puwsc
+      - name: Verify and publish Windows archive
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          tag=v0.5.15
+          asset=puwsc-v0.5.15-windows-x64.zip
+          test -s package/puwsc/puwsc.exe
+          test -d package/puwsc/_internal
+          (cd package && zip -qr "../$asset" puwsc)
+          unzip -tq "$asset"
+          if gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "Release already published; leaving it unchanged."
+            exit 0
+          fi
+          gh release create "$tag" "$asset#Windows 64-bit 実行版 ZIP" \
+            --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease \
+            --title "puwsc v0.5.15（Windows 64-bit 試作版）" \
+            --notes "puwsc の初回公開スナップショットです。ZIPを展開し、puwsc.exe を起動してください。"

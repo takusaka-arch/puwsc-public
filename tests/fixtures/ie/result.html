@@ -1,0 +1,6 @@
+<!DOCTYPE html><html lang="ja"><head><meta charset="utf-8"><title>結果</title></head>
+<body><div id="out"></div><a href="index.html">戻る</a>
+<script>
+const p = new URLSearchParams(location.search);
+document.getElementById('out').innerText = ['q', 'color', 'agree', 'size', 'note'].map(k => k + '=' + (p.get(k) || '')).join('&');
+</script></body></html>

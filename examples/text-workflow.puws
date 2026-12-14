@@ -1,0 +1,9 @@
+PUWSC(1)
+NAME("1行ずつ書いたサンプル")
+
+// 同じフォルダーにあるファイルの確認だけをします。
+IF_FILE_EXISTS("text-workflow.puws")
+    FILE_WAIT("text-workflow.puws", timeout=1)
+ELSE()
+    SLEEP(0)
+END()

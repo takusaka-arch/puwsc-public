@@ -1,0 +1,19 @@
+{
+  "version": 1,
+  "name": "分岐と繰り返しのお試し",
+  "steps": [
+    {
+      "op": "for.each",
+      "var": "file",
+      "items": ["wait.json", "old-workflow.uws", "not-here.csv"],
+      "steps": [
+        {
+          "op": "if.file_exists",
+          "path": "\u0024{file}",
+          "then": [{"op": "file.wait", "path": "\u0024{file}", "timeout": 1}],
+          "else": [{"op": "sleep", "seconds": 0}]
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,10 @@
+// 既存の結果は上書きせず、このサンプルと同じフォルダーに出力
+IF FOPEN("puwsc-example-output.txt", F_EXISTS) THEN EXITEXIT 1
+fid = FOPEN("puwsc-example-output.txt", F_WRITE8B)
+IF fid = -1 THEN EXITEXIT 2
+FPUT(fid, "動作確認")
+FCLOSE(fid)
+
+fid = FOPEN("puwsc-example-output.txt", F_READ)
+PRINT FGET(fid, 1)
+FCLOSE(fid)
